@@ -197,6 +197,11 @@ class CanonicalSecurityEvent(BaseModel):
             raise ValueError(f"Invalid action: {v}. Must be one of {sorted(ALLOWED_ACTIONS)}")
         return v
 
+    @property
+    def evidence_refs(self) -> Optional[List[str]]:
+        """Convenience property for accessing evidence references from the resource model."""
+        return self.resource.evidence_refs if self.resource else None
+
     @field_validator("severity")
     @classmethod
     def validate_severity(cls, v: Optional[str]) -> Optional[str]:

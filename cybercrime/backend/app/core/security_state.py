@@ -90,6 +90,21 @@ class SecurityStateContract(BaseModel):
         canonical_str = json.dumps(payload_dict, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical_str.encode("utf-8")).hexdigest()
 
+    @property
+    def is_allowed(self) -> bool:
+        """Convenience property for checking if access is allowed."""
+        return self.state == SecurityStateEnum.ALLOW and self.decision == SecurityDecisionEnum.ALLOW
+
+    @property
+    def actor_id(self) -> Optional[str]:
+        """Convenience accessor aliasing actor_ref."""
+        return self.actor_ref
+
+    @property
+    def resource_id(self) -> Optional[str]:
+        """Convenience accessor aliasing resource_ref."""
+        return self.resource_ref
+
     # -------------------------------------------------------------------------
     # Factory Constructors for Standardized Security States
     # -------------------------------------------------------------------------
@@ -105,20 +120,24 @@ class SecurityStateContract(BaseModel):
         reason: str = "Access permitted under active security policy.",
         policy_ref: Optional[str] = "rbac_permissions_v1",
         details: Optional[Dict[str, Any]] = None,
+        timestamp: Optional[str] = None,
     ) -> SecurityStateContract:
         """Factory for authorized access (ALLOW, HTTP 200)."""
-        return cls(
-            state=SecurityStateEnum.ALLOW,
-            decision=SecurityDecisionEnum.ALLOW,
-            reason_code=reason_code,
-            reason=reason,
-            actor_ref=actor_ref,
-            resource_ref=resource_ref,
-            trace_id=trace_id,
-            policy_ref=policy_ref,
-            status_code=200,
-            details=details,
-        )
+        payload: Dict[str, Any] = {
+            "state": SecurityStateEnum.ALLOW,
+            "decision": SecurityDecisionEnum.ALLOW,
+            "reason_code": reason_code,
+            "reason": reason,
+            "actor_ref": actor_ref,
+            "resource_ref": resource_ref,
+            "trace_id": trace_id,
+            "policy_ref": policy_ref,
+            "status_code": 200,
+            "details": details,
+        }
+        if timestamp is not None:
+            payload["timestamp"] = timestamp
+        return cls(**payload)
 
     @classmethod
     def deny(
@@ -131,20 +150,24 @@ class SecurityStateContract(BaseModel):
         reason: str = "Access denied: Subject lacks required privileges.",
         policy_ref: Optional[str] = "rbac_permissions_v1",
         details: Optional[Dict[str, Any]] = None,
+        timestamp: Optional[str] = None,
     ) -> SecurityStateContract:
         """Factory for policy authorization denial (DENY, HTTP 403)."""
-        return cls(
-            state=SecurityStateEnum.DENY,
-            decision=SecurityDecisionEnum.DENY,
-            reason_code=reason_code,
-            reason=reason,
-            actor_ref=actor_ref,
-            resource_ref=resource_ref,
-            trace_id=trace_id,
-            policy_ref=policy_ref,
-            status_code=403,
-            details=details,
-        )
+        payload: Dict[str, Any] = {
+            "state": SecurityStateEnum.DENY,
+            "decision": SecurityDecisionEnum.DENY,
+            "reason_code": reason_code,
+            "reason": reason,
+            "actor_ref": actor_ref,
+            "resource_ref": resource_ref,
+            "trace_id": trace_id,
+            "policy_ref": policy_ref,
+            "status_code": 403,
+            "details": details,
+        }
+        if timestamp is not None:
+            payload["timestamp"] = timestamp
+        return cls(**payload)
 
     @classmethod
     def unauthorized(
@@ -157,20 +180,24 @@ class SecurityStateContract(BaseModel):
         reason: str = "Authentication required: Missing or invalid credentials.",
         policy_ref: Optional[str] = "rbac_permissions_v1",
         details: Optional[Dict[str, Any]] = None,
+        timestamp: Optional[str] = None,
     ) -> SecurityStateContract:
         """Factory for unauthenticated or invalid credential attempts (UNAUTHORIZED, HTTP 401)."""
-        return cls(
-            state=SecurityStateEnum.UNAUTHORIZED,
-            decision=SecurityDecisionEnum.DENY,
-            reason_code=reason_code,
-            reason=reason,
-            actor_ref=actor_ref,
-            resource_ref=resource_ref,
-            trace_id=trace_id,
-            policy_ref=policy_ref,
-            status_code=401,
-            details=details,
-        )
+        payload: Dict[str, Any] = {
+            "state": SecurityStateEnum.UNAUTHORIZED,
+            "decision": SecurityDecisionEnum.DENY,
+            "reason_code": reason_code,
+            "reason": reason,
+            "actor_ref": actor_ref,
+            "resource_ref": resource_ref,
+            "trace_id": trace_id,
+            "policy_ref": policy_ref,
+            "status_code": 401,
+            "details": details,
+        }
+        if timestamp is not None:
+            payload["timestamp"] = timestamp
+        return cls(**payload)
 
     @classmethod
     def revoked(
@@ -183,20 +210,24 @@ class SecurityStateContract(BaseModel):
         reason: str = "Access denied: Principal account or session token has been revoked.",
         policy_ref: Optional[str] = "rbac_permissions_v1",
         details: Optional[Dict[str, Any]] = None,
+        timestamp: Optional[str] = None,
     ) -> SecurityStateContract:
         """Factory for revoked permissions, deactivated accounts, or blacklisted JTIs (REVOKED, HTTP 403)."""
-        return cls(
-            state=SecurityStateEnum.REVOKED,
-            decision=SecurityDecisionEnum.DENY,
-            reason_code=reason_code,
-            reason=reason,
-            actor_ref=actor_ref,
-            resource_ref=resource_ref,
-            trace_id=trace_id,
-            policy_ref=policy_ref,
-            status_code=403,
-            details=details,
-        )
+        payload: Dict[str, Any] = {
+            "state": SecurityStateEnum.REVOKED,
+            "decision": SecurityDecisionEnum.DENY,
+            "reason_code": reason_code,
+            "reason": reason,
+            "actor_ref": actor_ref,
+            "resource_ref": resource_ref,
+            "trace_id": trace_id,
+            "policy_ref": policy_ref,
+            "status_code": 403,
+            "details": details,
+        }
+        if timestamp is not None:
+            payload["timestamp"] = timestamp
+        return cls(**payload)
 
     @classmethod
     def unknown(
@@ -209,20 +240,24 @@ class SecurityStateContract(BaseModel):
         reason: str = "Ambiguous or unrecognized subject/resource context; failing closed.",
         policy_ref: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None,
+        timestamp: Optional[str] = None,
     ) -> SecurityStateContract:
         """Factory for unknown or ambiguous security context (UNKNOWN, HTTP 400)."""
-        return cls(
-            state=SecurityStateEnum.UNKNOWN,
-            decision=SecurityDecisionEnum.INDETERMINATE,
-            reason_code=reason_code,
-            reason=reason,
-            actor_ref=actor_ref,
-            resource_ref=resource_ref,
-            trace_id=trace_id,
-            policy_ref=policy_ref,
-            status_code=400,
-            details=details,
-        )
+        payload: Dict[str, Any] = {
+            "state": SecurityStateEnum.UNKNOWN,
+            "decision": SecurityDecisionEnum.INDETERMINATE,
+            "reason_code": reason_code,
+            "reason": reason,
+            "actor_ref": actor_ref,
+            "resource_ref": resource_ref,
+            "trace_id": trace_id,
+            "policy_ref": policy_ref,
+            "status_code": 400,
+            "details": details,
+        }
+        if timestamp is not None:
+            payload["timestamp"] = timestamp
+        return cls(**payload)
 
     @classmethod
     def service_failure(
@@ -236,17 +271,21 @@ class SecurityStateContract(BaseModel):
         status_code: int = 503,
         policy_ref: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None,
+        timestamp: Optional[str] = None,
     ) -> SecurityStateContract:
         """Factory for authorization service failures or database errors (SERVICE_FAILURE, HTTP 503/500)."""
-        return cls(
-            state=SecurityStateEnum.SERVICE_FAILURE,
-            decision=SecurityDecisionEnum.INDETERMINATE,
-            reason_code=reason_code,
-            reason=reason,
-            actor_ref=actor_ref,
-            resource_ref=resource_ref,
-            trace_id=trace_id,
-            policy_ref=policy_ref,
-            status_code=status_code,
-            details=details,
-        )
+        payload: Dict[str, Any] = {
+            "state": SecurityStateEnum.SERVICE_FAILURE,
+            "decision": SecurityDecisionEnum.INDETERMINATE,
+            "reason_code": reason_code,
+            "reason": reason,
+            "actor_ref": actor_ref,
+            "resource_ref": resource_ref,
+            "trace_id": trace_id,
+            "policy_ref": policy_ref,
+            "status_code": status_code,
+            "details": details,
+        }
+        if timestamp is not None:
+            payload["timestamp"] = timestamp
+        return cls(**payload)

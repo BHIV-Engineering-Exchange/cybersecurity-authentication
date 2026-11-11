@@ -12,3 +12,9 @@ from app.core.security_state import (
     SecurityStateEnum,
     SecurityDecisionEnum,
 )
+from app.core.cross_system_bridge import (
+    TantraAdapter,
+    VajraAdapter,
+    EventDeduplicator,
+    SafeAuditRecoveryHandler,
+)
