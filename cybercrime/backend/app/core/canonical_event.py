@@ -30,6 +30,7 @@ ALLOWED_ACTIONS = {
     "freeze", "unfreeze", "upload", "download", "verify", "anchor",
     "execute", "escalate", "revoke",
 }
+ALLOWED_SEVERITIES = {"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"}
 
 # Secret sanitization keywords
 SENSITIVE_KEY_SUBSTRINGS = (
@@ -99,6 +100,7 @@ class ResourceModel(BaseModel):
     case_id: Optional[str] = None
     target_address: Optional[str] = None
     integrity_hash: Optional[str] = None
+    evidence_refs: Optional[List[str]] = None
 
     @field_validator("resource_type")
     @classmethod
@@ -141,9 +143,17 @@ class CanonicalSecurityEvent(BaseModel):
     action: str
     resource: ResourceModel
     outcome: OutcomeModel
+    severity: Optional[str] = None
+    confidence: Optional[float] = None
     policy_reference: Optional[PolicyReferenceModel] = None
     metadata: Optional[Dict[str, Any]] = None
     extensions: Optional[Dict[str, Any]] = None
+
+    def compute_canonical_hash(self) -> str:
+        """Computes a deterministic SHA-256 digest of the canonical security event."""
+        import hashlib
+        canonical_json = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical_json.encode("utf-8")).hexdigest()
 
     @field_validator("schema_version")
     @classmethod
@@ -187,6 +197,29 @@ class CanonicalSecurityEvent(BaseModel):
             raise ValueError(f"Invalid action: {v}. Must be one of {sorted(ALLOWED_ACTIONS)}")
         return v
 
+    @field_validator("severity")
+    @classmethod
+    def validate_severity(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        clean = v.strip().upper()
+        if clean not in ALLOWED_SEVERITIES:
+            raise ValueError(f"Invalid severity: {v}. Must be one of {sorted(ALLOWED_SEVERITIES)}")
+        return clean
+
+    @field_validator("confidence")
+    @classmethod
+    def validate_confidence(cls, v: Optional[float]) -> Optional[float]:
+        if v is None:
+            return None
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            raise ValueError(f"confidence must be a float between 0.0 and 1.0, got: {v}")
+        if not (0.0 <= f <= 1.0):
+            raise ValueError(f"confidence must be between 0.0 and 1.0 inclusive, got: {v}")
+        return f
+
 
 def emit_canonical_event(
     *,
@@ -203,12 +236,17 @@ def emit_canonical_event(
     case_id: Optional[str] = None,
     target_address: Optional[str] = None,
     integrity_hash: Optional[str] = None,
+    evidence_refs: Optional[List[str]] = None,
     outcome_status: str = "SUCCESS",
     status_code: Optional[int] = None,
     reason_code: str = "OPERATION_COMPLETED",
     message: str = "Operation completed successfully.",
+    severity: Optional[str] = None,
+    confidence: Optional[float] = None,
     trace_id: str,
     request_id: Optional[str] = None,
+    source_system: str = "cybercrime",
+    source: Optional[str] = None,
     policy_id: Optional[str] = None,
     rule_name: Optional[str] = None,
     enforcement_mode: Optional[str] = "mandatory",
@@ -238,6 +276,7 @@ def emit_canonical_event(
         case_id=str(case_id) if case_id is not None else None,
         target_address=target_address,
         integrity_hash=integrity_hash,
+        evidence_refs=evidence_refs,
     )
 
     outcome = OutcomeModel(
@@ -258,18 +297,21 @@ def emit_canonical_event(
     # Format timestamp explicitly to UTC ISO 8601 with trailing Z if needed
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
+    effective_source = source or source_system
     event = CanonicalSecurityEvent(
         schema_version="1.0.0",
         event_id=str(uuid.uuid4()),
         event_type=event_type,
         timestamp=now_utc,
-        source_system="cybercrime",
+        source_system=effective_source,
         trace_id=trace_id,
         request_id=request_id,
         actor=actor,
         action=action,
         resource=resource,
         outcome=outcome,
+        severity=severity,
+        confidence=confidence,
         policy_reference=policy_ref,
         metadata=clean_metadata,
         extensions=extensions,

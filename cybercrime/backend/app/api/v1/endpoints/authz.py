@@ -48,6 +48,7 @@ class AuthzCheckResponse(BaseModel):
     trace_id: str
     evaluated_at: str
     policy_applied: Optional[str] = "rbac_permissions_v1"
+    security_state: Optional[str] = None
 
 
 # Permitted action matrix for investigator role based on rbac-permissions.json
@@ -219,4 +220,5 @@ async def check_authorization(
         trace_id=trace_id,
         evaluated_at=now_utc,
         policy_applied="rbac_permissions_v1",
+        security_state=decision,
     )

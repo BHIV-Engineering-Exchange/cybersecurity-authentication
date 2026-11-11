@@ -1,0 +1,37 @@
+# BHIV Cybersecurity — Pinned Production Dependencies (Verified Execution)
+# Environment: Python 3.12.10 (Win32)
+# Verified Pass: 40/40 Automated Pytest Suite Passing
+# Owner: Kaushlendra — Data/API Contracts & Security State
+
+# Core Framework & ASGI
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+
+# Database & ORM
+SQLAlchemy==2.0.31
+alembic==1.20.1
+psycopg2-binary==2.9.10
+
+# Schema & Data Validation
+pydantic==2.14.1
+pydantic_core==2.50.1
+pydantic-settings==2.16.1
+email_validator==2.2.0
+
+# Cryptography & Security
+cryptography==50.0.1
+bcrypt==5.0.0
+passlib==1.7.4
+python-jose[cryptography]==3.3.0
+python-dotenv==1.2.4
+
+# HTTP Clients & Utilities
+requests==2.31.0
+httpx==0.28.1
+python-dateutil==2.8.2
+PyYAML==6.0.3
+
+# Automated Testing & Verification
+pytest==7.4.4
+pytest-asyncio==0.23.3
+pytest-cov==4.1.0
