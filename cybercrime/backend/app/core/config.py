@@ -143,6 +143,8 @@ class Settings(BaseSettings):
     BHIV_BUCKET_EVIDENCE_URL: Optional[str] = None
     BHIV_BUCKET_API_KEY: Optional[str] = None
     BHIV_CORE_EVENT_URL: Optional[str] = None
+    BHIV_TANTRA_URL: Optional[str] = None
+    BHIV_VAJRA_RPC_URL: Optional[str] = None
     BHIV_INTEGRATION_TIMEOUT_SECONDS: float = 10.0
     EVENT_RETRY_MAX_ATTEMPTS: int = 3
     EVENT_BUFFER_PATH: str = "./event_buffer/events.jsonl"

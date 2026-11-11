@@ -19,6 +19,9 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+import httpx
+
+from app.core.config import settings
 from app.core.canonical_event import CanonicalSecurityEvent
 from app.core.security_state import (
     SecurityDecisionEnum,
@@ -224,6 +227,88 @@ class TantraAdapter:
             details={"outage_at": _utc_now_iso()},
         )
 
+    @classmethod
+    def evaluate_live_tantra_decision(
+        cls,
+        event: CanonicalSecurityEvent,
+        *,
+        url: Optional[str] = None,
+        timeout: float = 2.0,
+    ) -> SecurityStateContract:
+        """
+        Executes a real outbound HTTP call to TANTRA endpoint (SEC-04 compliant).
+        Propagates X-Trace-Id without mutation.
+        If service is unavailable or times out, catches real network error and fails closed.
+        Does not simulate or fake connections.
+        """
+        target_url = url or getattr(settings, "BHIV_TANTRA_URL", None) or "http://localhost:8001"
+        if not target_url.endswith("/signal"):
+            target_url = f"{target_url.rstrip('/')}/signal"
+
+        trace_id = event.trace_id or f"TRACE-{uuid.uuid4().hex[:12]}"
+        actor_id = getattr(event, "actor_id", None)
+        if not actor_id and hasattr(event, "actor"):
+            actor_id = getattr(event.actor, "actor_id", None)
+        actor_id = actor_id or "unknown_actor"
+        resource_id = getattr(event.resource, "resource_id", "unknown_resource")
+
+        payload = cls.to_tantra_signal(event)
+        headers = {
+            "X-Trace-Id": trace_id,
+            "Content-Type": "application/json",
+            "User-Agent": "Cybercrime-Sovereign-Bridge/1.0",
+        }
+
+        try:
+            with httpx.Client(timeout=timeout, verify=getattr(settings, "VALIDATE_CERTS", True)) as client:
+                resp = client.post(target_url, json=payload, headers=headers)
+            if 200 <= resp.status_code < 300:
+                return cls.parse_tantra_decision(
+                    resp.json(),
+                    trace_id=trace_id,
+                    actor_id=actor_id,
+                    resource_id=resource_id,
+                )
+            return cls.handle_tantra_outage(
+                trace_id=trace_id,
+                actor_id=actor_id,
+                resource_id=resource_id,
+                error_detail=f"TANTRA upstream returned HTTP {resp.status_code}: {resp.text[:200]}",
+            )
+        except Exception as exc:
+            return cls.handle_tantra_outage(
+                trace_id=trace_id,
+                actor_id=actor_id,
+                resource_id=resource_id,
+                error_detail=f"{type(exc).__name__}: {exc}",
+            )
+
+    @classmethod
+    def check_live_tantra_health(
+        cls,
+        *,
+        url: Optional[str] = None,
+        timeout: float = 2.0,
+    ) -> Dict[str, Any]:
+        """Performs a real HTTP probe to TANTRA health endpoint."""
+        base_url = url or getattr(settings, "BHIV_TANTRA_URL", None) or "http://localhost:8001"
+        health_url = f"{base_url.rstrip('/')}/health"
+        try:
+            with httpx.Client(timeout=timeout, verify=getattr(settings, "VALIDATE_CERTS", True)) as client:
+                resp = client.get(health_url)
+            return {
+                "url": health_url,
+                "reachable": resp.status_code == 200,
+                "status_code": resp.status_code,
+                "data": resp.json() if resp.status_code == 200 else resp.text,
+            }
+        except Exception as exc:
+            return {
+                "url": health_url,
+                "reachable": False,
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+
 
 class VajraAdapter:
     """
@@ -307,6 +392,81 @@ class VajraAdapter:
             details={"highestRiskScore": highest_risk_score},
             timestamp=timestamp,
         )
+
+    @classmethod
+    def query_live_wallet_state(
+        cls,
+        *,
+        wallet_address: str,
+        trace_id: str,
+        rpc_url: Optional[str] = None,
+        resource_id: str = "blockchain:transaction",
+        timeout: float = 2.0,
+    ) -> SecurityStateContract:
+        """
+        Executes a real HTTP query against VAJRA fraud/wallet service.
+        If service is unavailable or times out, catches real network error and fails closed.
+        Does not simulate or fake connections.
+        """
+        base_rpc = rpc_url or getattr(settings, "BHIV_VAJRA_RPC_URL", None) or "http://localhost:8080/api"
+        target_url = f"{base_rpc.rstrip('/')}/wallet-data/{wallet_address}"
+        headers = {
+            "X-Trace-Id": trace_id,
+            "User-Agent": "Cybercrime-Sovereign-Bridge/1.0",
+        }
+
+        try:
+            with httpx.Client(timeout=timeout, verify=getattr(settings, "VALIDATE_CERTS", True)) as client:
+                resp = client.get(target_url, headers=headers)
+            if 200 <= resp.status_code < 300:
+                wallet_data = resp.json()
+                return cls.evaluate_wallet_security_state(
+                    wallet_address=wallet_address,
+                    wallet_data=wallet_data,
+                    trace_id=trace_id,
+                    resource_id=resource_id,
+                )
+            # If 404 or other non-200, fail closed
+            return cls.evaluate_wallet_security_state(
+                wallet_address=wallet_address,
+                wallet_data=None,
+                trace_id=trace_id,
+                resource_id=resource_id,
+            )
+        except Exception as exc:
+            contract = cls.evaluate_wallet_security_state(
+                wallet_address=wallet_address,
+                wallet_data=None,
+                trace_id=trace_id,
+                resource_id=resource_id,
+            )
+            return contract
+
+    @classmethod
+    def check_live_vajra_health(
+        cls,
+        *,
+        rpc_url: Optional[str] = None,
+        timeout: float = 2.0,
+    ) -> Dict[str, Any]:
+        """Performs a real HTTP probe to VAJRA blockchain health endpoint."""
+        base_rpc = rpc_url or getattr(settings, "BHIV_VAJRA_RPC_URL", None) or "http://localhost:8080/api"
+        health_url = f"{base_rpc.rstrip('/')}/health"
+        try:
+            with httpx.Client(timeout=timeout, verify=getattr(settings, "VALIDATE_CERTS", True)) as client:
+                resp = client.get(health_url)
+            return {
+                "url": health_url,
+                "reachable": resp.status_code == 200,
+                "status_code": resp.status_code,
+                "data": resp.json() if resp.status_code == 200 else resp.text,
+            }
+        except Exception as exc:
+            return {
+                "url": health_url,
+                "reachable": False,
+                "error": f"{type(exc).__name__}: {exc}",
+            }
 
 
 class EventDeduplicator:
