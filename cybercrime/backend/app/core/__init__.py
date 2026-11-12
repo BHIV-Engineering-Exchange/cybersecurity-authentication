@@ -18,3 +18,9 @@ from app.core.cross_system_bridge import (
     EventDeduplicator,
     SafeAuditRecoveryHandler,
 )
+from app.core.protected_workflow import (
+    ProtectedWorkflowResult,
+    ProtectedSecurityWorkflow,
+    default_protected_workflow,
+)
+

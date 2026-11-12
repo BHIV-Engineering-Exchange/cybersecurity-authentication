@@ -5,7 +5,7 @@
     {
       "role": "public",
       "methods": ["GET"],
-      "paths": ["/", "/health", "/api/v1/system/health", "/api/docs*", "/api/redoc*", "/openapi.json", "/api/openapi.json", "/docs*", "/redoc*"]
+      "paths": ["/", "/health", "/api/v1/system/health", "/api/v1/workflow/status", "/api/docs*", "/api/redoc*", "/openapi.json", "/api/openapi.json", "/docs*", "/redoc*"]
     },
     {
       "role": "public",
@@ -47,7 +47,8 @@
         "/api/v1/investigators/*/status",
         "/api/v1/investigators/*/activity",
         "/api/v1/investigators/*/activity-logs",
-        "/api/v1/investigators/location-from-ip"
+        "/api/v1/investigators/location-from-ip",
+        "/api/v1/workflow*"
       ]
     },
     {
@@ -67,7 +68,8 @@
         "/api/v1/rl-engine*",
         "/api/v1/dashboard/notifications/mark-all-read",
         "/api/v1/investigators/reset-password",
-        "/api/v1/authz*"
+        "/api/v1/authz*",
+        "/api/v1/workflow*"
       ]
     },
     {

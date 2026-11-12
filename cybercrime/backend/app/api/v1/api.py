@@ -27,10 +27,12 @@ from app.api.v1.endpoints import (
     tts,
     authz,
     access,
+    workflow,
 )
 
 api_router = APIRouter()
 
+api_router.include_router(workflow.router, prefix="/workflow", tags=["workflow"])
 api_router.include_router(authz.router, prefix="/authz", tags=["authorization"])
 api_router.include_router(access.router, prefix="/access", tags=["access-control"])
 api_router.include_router(auth.router, prefix="/auth", tags=["authentication"])
