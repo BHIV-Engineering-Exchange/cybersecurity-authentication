@@ -369,6 +369,10 @@ class TestPhase4ProtectedWorkflow:
 
         # Strict assertion: Exactly 1 unique hash across 50 runs (0.00% variance)
         assert len(hashes) == 1, f"Expected 1 unique hash, got {len(hashes)}: {hashes}"
+        actual_hash = list(hashes)[0]
+        # Verify actual state is included and NOT an empty-string SHA-256 placeholder
+        assert actual_hash == "eff45101963a9c100420212413ab3c7d4ad8f700550e852645bf9867da5459f6"
+        assert actual_hash != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
     def test_13_api_endpoint_workflow_enforce(self):
         """Verifies POST /api/v1/workflow/enforce API endpoint behavior."""
@@ -435,3 +439,45 @@ class TestPhase4ProtectedWorkflow:
         assert data["contract_version"] == "1.0.0"
         assert "tantra" in data["adapters"]
         assert "vajra" in data["adapters"]
+
+    def test_15_low_confidence_event_denial(self):
+        """Verifies that an event with low confidence (< 0.3) is rejected by constitutional policy."""
+        trace_id = _synth_trace_id()
+        event = _synth_event(trace_id, confidence=0.20)
+        workflow = ProtectedSecurityWorkflow(deduplicator=EventDeduplicator())
+
+        result = workflow.execute_workflow(event)
+        assert result.enforcement_result == "BLOCKED"
+        assert result.final_security_state == "DENY"
+        assert result.reason_code == "TANTRA_POLICY_DENIED"
+        assert result.trace_id == trace_id
+
+    def test_16_tantra_explicit_policy_denial(self):
+        """Verifies that explicit TANTRA constitutional denial results in fail-closed BLOCKED outcome."""
+        trace_id = _synth_trace_id()
+        event = _synth_event(trace_id)
+        workflow = ProtectedSecurityWorkflow(deduplicator=EventDeduplicator())
+
+        tantra_denial = {
+            "pipeline_status": "REJECTED",
+            "truth": {
+                "verdict": "CONSTITUTIONAL_POLICY_VIOLATION",
+                "enforcement_action": "BLOCK",
+                "pipeline_hash": f"tantra-deny-{trace_id[:8]}",
+            },
+        }
+        result = workflow.execute_workflow(event, tantra_mock_decision=tantra_denial)
+        assert result.enforcement_result == "BLOCKED"
+        assert result.final_security_state == "DENY"
+        assert result.reason_code == "TANTRA_POLICY_DENIED"
+        assert result.trace_id == trace_id
+
+    def test_17_unauthorized_public_enforcement_rejected(self):
+        """Verifies that public callers without Bearer token are rejected with 401."""
+        trace_id = _synth_trace_id()
+        payload = {"contract_version": "1.0.0", "event": {"trace_id": trace_id}}
+        resp = client.post("/api/v1/workflow/enforce", json=payload)
+        assert resp.status_code == 401
+        data = resp.json()
+        assert data.get("code") == "AUTHENTICATION_REQUIRED" or data.get("detail")
+

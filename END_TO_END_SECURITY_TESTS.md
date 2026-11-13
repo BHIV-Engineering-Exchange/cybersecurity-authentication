@@ -194,9 +194,11 @@ flowchart TD
 - **Method:** `TestPhase4ProtectedWorkflow.test_12_deterministic_sha256_stability_50_runs`
 - **Execution:** Workflow executed 50 consecutive times on identical input with pinned timestamp `2026-11-11T16:00:00.000000Z`.
 - **Result:**
-  - Run 1 to 50 SHA-256 Hash: `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+  - Run 1 to 50 SHA-256 Hash: `eff45101963a9c100420212413ab3c7d4ad8f700550e852645bf9867da5459f6`
+  - Canonical Payload Hashed: Serialized JSON of all workflow state fields (excluding `state_hash` itself)
   - Unique Hashes Count: `1`
   - Variance: **`0.00%`**
+- **Root Cause Analysis of Prior Report Digest:** The previously documented string `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` was identified during Phase 5 audit as an empty-string SHA-256 placeholder (`hashlib.sha256(b"")`). The actual runtime algorithm correctly hashes the complete structured JSON representation of `ProtectedWorkflowResult`, yielding `eff45101963a9c100420212413ab3c7d4ad8f700550e852645bf9867da5459f6` repeatably across 50/50 test runs.
 - **Assertion:** Strict mathematical repeatability -> **PASSED**
 
 ---
@@ -215,3 +217,4 @@ flowchart TD
 - **HTTP Status:** 200 OK
 - **Response:** `{"status": "OPERATIONAL", "contract_version": "1.0.0", "adapters": {...}}`
 - **Assertion:** Subsystem metadata endpoint verified -> **PASSED**
+
